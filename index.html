@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECO TRANSFO — NC Manager Pro</title>
+<script src="xlsx.js"></script>
+<script src="jspdf.js"></script>
+<script src="autotable.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ══════════ LOGIN ══════════ -->
+<div id="login-wrap" class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="login-brand-name">ECO TRANSFO</div>
+      <div class="login-divider"></div>
+      <div class="login-brand-sub">Gestion Qualité Industrielle</div>
+    </div>
+    <div class="login-title">Accès sécurisé</div>
+    <div class="login-sub">Entrez vos identifiants pour accéder à l'application</div>
+    <div style="margin-bottom:13px">
+      <label class="lbl">Identifiant</label>
+      <input class="linput" type="text" id="l-usr" placeholder="Votre identifiant" autocomplete="username" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div>
+      <label class="lbl">Mot de passe</label>
+      <input class="linput" type="password" id="l-pwd" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="l-err" id="l-err">Identifiants incorrects. Réessayez.</div>
+    <button class="login-btn" onclick="login()">Se connecter</button>
+    <!-- Lien secret discret — pas d'aide visible par défaut -->
+    <span class="login-secret-toggle" onclick="toggleHint()">Aide connexion</span>
+    <div class="login-hint-box" id="login-hint">
+      <b>Comptes disponibles :</b><br>
+      Admin : nassima / admin1234<br>
+      Contrôleur : karim / ctrl2024<br>
+      Contrôleur : sara / ctrl2024
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ APP ══════════ -->
+<div id="app" style="display:none">
+<div class="shell">
+
+  <!-- TOPBAR avec logo ECO TRANSFO -->
+  <div class="topbar">
+    <div class="tb-logo">
+      <!-- Logo ECO TRANSFO (image externe) -->
+      <img src="images/logo.png" alt="Logo ECO TRANSFO" style="height:38px;width:auto" onerror="this.style.display='none'">
+      
+    </div>
+    <div class="tb-sep"></div>
+    <div class="tb-app">Gestion des Non-Conformités</div>
+    <div class="tb-right">
+      <span class="badge b-red" id="tb-opn" style="display:none">0 ouvertes</span>
+      <span class="badge b-amb" id="tb-enc" style="display:none">0 en cours</span>
+      <div style="text-align:right;cursor:pointer" onclick="showTab('settings')">
+        <div style="font-size:12px;font-weight:700" id="tb-name2">—</div>
+        <div style="font-size:10px;color:var(--muted)" id="tb-role2">—</div>
+      </div>
+      <div class="avatar" id="tb-av" title="Mon compte">?</div>
+      <button class="btn" onclick="logout()" style="font-size:12px;padding:6px 12px">Déconnexion</button>
+    </div>
+  </div>
+
+  <!-- BANDEAU STATUT API -->
+  <div id="api-status-bar" style="display:none;padding:6px 20px;font-size:12px;font-weight:600;text-align:center"></div>
+
+  <!-- NAV -->
+  <nav class="nav" id="main-nav">
+    <button class="nav-btn active" onclick="showTab('dash')" id="tab-dash">📊 Tableau de bord</button>
+    <button class="nav-btn" onclick="showTab('new')"  id="tab-new">➕ Nouvelle NC</button>
+    <button class="nav-btn" onclick="showTab('list')" id="tab-list">📋 Liste NC</button>
+    <button class="nav-btn" onclick="showTab('settings')" id="tab-settings">⚙️ Paramètres</button>
+  </nav>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div class="sec active" id="sec-dash">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-lbl">Total NC</div><div class="kpi-val" id="k-tot" style="color:var(--blue)">0</div><div class="kpi-sub">Toutes périodes</div></div>
+        <div class="kpi"><div class="kpi-lbl">NC Ouvertes</div><div class="kpi-val" id="k-opn" style="color:var(--red)">0</div><div class="kpi-sub">À traiter</div></div>
+        <div class="kpi"><div class="kpi-lbl">Taux clôture</div><div class="kpi-val" id="k-rat" style="color:var(--eco-green)">—</div><div class="kpi-sub" id="k-rat-s"></div></div>
+        <div class="kpi"><div class="kpi-lbl">NC Critiques</div><div class="kpi-val" id="k-crit" style="color:var(--red)">0</div><div class="kpi-sub">Priorité absolue</div></div>
+        <div class="kpi"><div class="kpi-lbl">Fiches imprimées</div><div class="kpi-val" id="k-prnt" style="color:var(--eco-green)">0</div><div class="kpi-sub" id="k-prnt-s">sur 0 NC</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-bottom:14px">
+        <div class="card">
+          <div class="card-head"><span class="card-title">NC par catégorie</span></div>
+          <div class="bars" id="cat-bars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Répartition statuts</span></div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <svg width="88" height="88" viewBox="0 0 88 88" style="flex-shrink:0">
+              <circle cx="44" cy="44" r="34" fill="none" stroke="var(--bg3)" stroke-width="14"/>
+              <circle id="dc-cls" cx="44" cy="44" r="34" fill="none" stroke="var(--blue)" stroke-width="14" stroke-dasharray="213.6" stroke-dashoffset="213.6" transform="rotate(-90 44 44)"/>
+              <circle id="dc-enc" cx="44" cy="44" r="34" fill="none" stroke="var(--amb)"  stroke-width="14" stroke-dasharray="213.6" stroke-dashoffset="213.6" transform="rotate(-90 44 44)"/>
+              <circle id="dc-opn" cx="44" cy="44" r="34" fill="none" stroke="var(--red)"  stroke-width="14" stroke-dasharray="213.6" stroke-dashoffset="213.6" transform="rotate(90 44 44)"/>
+              <text id="dc-lbl" x="44" y="48" text-anchor="middle" font-size="16" font-weight="700" fill="var(--txt)">0</text>
+            </svg>
+            <div>
+              <div class="leg-row"><div class="leg-dot" style="background:var(--blue)"></div><span id="lg-cls">Clos — 0</span></div>
+              <div class="leg-row"><div class="leg-dot" style="background:var(--amb)"></div><span id="lg-enc">En cours — 0</span></div>
+              <div class="leg-row"><div class="leg-dot" style="background:var(--red)"></div><span id="lg-opn">Ouvert — 0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Dernières NC enregistrées</span>
+          <button class="btn" onclick="showTab('list')" style="font-size:12px;padding:5px 12px">Voir tout →</button>
+        </div>
+        <div id="recent"></div>
+      </div>
+
+      <div id="dash-admin-btns" style="display:none;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-grn" onclick="exportExcel()" style="flex:1;min-width:190px;justify-content:center;padding:11px;font-size:13px">📊 Exporter tout en Excel</button>
+        <button class="btn btn-pur" onclick="exportPDFGlobal()" style="flex:1;min-width:190px;justify-content:center;padding:11px;font-size:13px">📄 Rapport PDF global</button>
+      </div>
+    </div>
+
+    <!-- ══ NOUVELLE NC ══ -->
+    <div class="sec" id="sec-new">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Enregistrer une Non-Conformité — ECO TRANSFO</span>
+          <span class="nc-badge" id="next-id">NC-2025-001</span>
+        </div>
+        <div class="fgrid">
+
+          <!-- Ordre de fabrication -->
+          <div class="fg">
+            <label class="fl">N° Ordre de Fabrication (OF) <span class="fr">*</span></label>
+            <input type="text" id="f-of" placeholder="ex: OF-2025-0142">
+          </div>
+
+          <!-- Quantité NC -->
+          <div class="fg">
+            <label class="fl">Quantité NC <span class="fr">*</span></label>
+            <input type="number" id="f-qty" placeholder="Nombre de pièces NC" min="1" value="1">
+          </div>
+
+          <div class="fg">
+            <label class="fl">Opérateur <span class="fr">*</span></label>
+            <input type="text" id="f-op" placeholder="Nom complet de l'opérateur">
+          </div>
+          <div class="fg">
+            <label class="fl">Localisation <span class="fr">*</span></label>
+            <input type="text" id="f-loc" placeholder="Poste, zone, ligne...">
+          </div>
+          <div class="fg">
+            <label class="fl">Catégorie <span class="fr">*</span></label>
+            <select id="f-cat">
+              <option value="">— Sélectionner —</option>
+              <option>Visuel / Aspect</option>
+              <option>Dimensionnel</option>
+              <option>Fonctionnel</option>
+              <option>Documentation</option>
+              <option>Matière / Matériau</option>
+              <option>Soudure / Assemblage</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label class="fl">Sévérité <span class="fr">*</span></label>
+            <select id="f-sev">
+              <option value="">— Sélectionner —</option>
+              <option>Mineure</option>
+              <option>Majeure</option>
+              <option>Critique</option>
+            </select>
+          </div>
+          <div class="fg ffull">
+            <label class="fl">Description détaillée <span class="fr">*</span></label>
+            <textarea id="f-desc" placeholder="Décrire précisément le défaut constaté..."></textarea>
+          </div>
+          <div class="fg">
+            <label class="fl">Statut initial</label>
+            <select id="f-stat"><option value="Ouvert">Ouvert</option><option value="En cours">En cours</option></select>
+          </div>
+          <div class="fg">
+            <label class="fl">Commentaire</label>
+            <input type="text" id="f-com" placeholder="Remarque complémentaire...">
+          </div>
+          <div class="fg ffull">
+            <label class="fl">Photo du défaut</label>
+            <div class="photo-drop" onclick="document.getElementById('f-ph').click()">
+              <span style="font-size:26px;display:block;margin-bottom:5px">📷</span>
+              <div style="font-size:13px;font-weight:600;margin-bottom:3px">Cliquer pour ajouter une photo</div>
+              <div style="font-size:11px">JPG, PNG — max 5 Mo</div>
+              <input type="file" id="f-ph" accept="image/*" style="display:none" onchange="previewPic(this)">
+            </div>
+            <div id="pic-wrap">
+              <img id="pic-img" alt="Aperçu" style="margin-top:8px">
+              <button class="btn" style="font-size:11px;padding:4px 10px;margin-top:6px" onclick="clearPic()">🗑️ Retirer</button>
+            </div>
+          </div>
+        </div>
+        <div class="brow">
+          <button class="btn" onclick="cancelForm()">✕ Annuler</button>
+          <button class="btn btn-eco" onclick="saveNC()">💾 Enregistrer la NC</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ LISTE NC ══ -->
+    <div class="sec" id="sec-list">
+      <!-- Bannière contrôleur -->
+      <div id="ctrl-banner" style="display:none;align-items:center;gap:10px;background:var(--amb-bg);color:var(--amb-t);border:1px solid var(--amb);border-radius:var(--r);padding:9px 14px;margin-bottom:12px;font-size:13px;font-weight:500">
+        ⚠️ Mode consultation — Vous pouvez créer des NC et imprimer des fiches, mais pas modifier ni supprimer.
+      </div>
+
+      <!-- Légende indicateur d'impression -->
+      <div class="print-legend">
+        <span style="font-weight:600;color:var(--txt)">Indicateur impression :</span>
+        <span class="pl-item"><span class="pl-dot" style="background:#3B6D11;box-shadow:0 0 0 3px #EAF3DE"></span>Fiche imprimée</span>
+        <span class="pl-item"><span class="pl-dot" style="background:#EF4444;box-shadow:0 0 0 3px #FEE2E2"></span>Non imprimée (action requise)</span>
+        <span class="pl-item"><span class="pl-dot" style="background:#F59E0B;box-shadow:0 0 0 3px #FEF3C7"></span>Imprimée partiellement</span>
+      </div>
+
+      <div class="sbar">
+        <input type="text" id="s-q" placeholder="🔍 Rechercher N°, OF, opérateur..." oninput="filterList()">
+        <select id="s-stat" onchange="filterList()"><option value="">Tous statuts</option><option>Ouvert</option><option>En cours</option><option>Clos</option></select>
+        <select id="s-cat" onchange="filterList()"><option value="">Toutes catégories</option><option>Visuel / Aspect</option><option>Dimensionnel</option><option>Fonctionnel</option><option>Documentation</option><option>Matière / Matériau</option><option>Soudure / Assemblage</option></select>
+        <select id="s-sev" onchange="filterList()"><option value="">Toutes sévérités</option><option>Mineure</option><option>Majeure</option><option>Critique</option></select>
+        <select id="s-prnt" onchange="filterList()"><option value="">Toutes (impression)</option><option value="printed">✅ Imprimées</option><option value="not-printed">🔴 Non imprimées</option></select>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span id="list-count" style="font-size:12px;color:var(--muted)"></span>
+        <div id="list-admin-btns" style="display:none;gap:6px">
+          <button class="btn btn-grn" onclick="exportExcel()" style="font-size:12px;padding:6px 12px">📊 Excel</button>
+        </div>
+      </div>
+      <div id="nc-list"></div>
+    </div>
+
+    <!-- ══ PARAMÈTRES ══ -->
+    <div class="sec" id="sec-settings">
+      <div id="settings-denied" class="access-denied" style="display:none">
+        <div style="font-size:48px;margin-bottom:14px">🔒</div>
+        <div style="font-size:18px;font-weight:700;color:var(--red);margin-bottom:8px">Accès restreint</div>
+        <div style="font-size:13px;color:var(--muted)">Les paramètres sont réservés à l'administrateur ECO TRANSFO.</div>
+      </div>
+      <div id="settings-admin" style="display:none">
+        <!-- Carte Admin -->
+        <div class="card" style="background:linear-gradient(135deg,#0A2E14,#1B6B2F);border:none;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:16px">
+            <div style="width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.15);border:2px solid var(--eco-gold);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#fff;flex-shrink:0" id="adm-av">NA</div>
+            <div>
+              <div style="font-size:17px;font-weight:900;color:#fff" id="adm-name">Nassima</div>
+              <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:2px">Administratrice · ECO TRANSFO · Accès complet</div>
+              <div style="margin-top:7px"><span style="background:var(--eco-gold);color:#1A1917;font-size:11px;font-weight:700;padding:3px 10px;border-radius:12px">👑 ADMIN</span></div>
+            </div>
+            <div style="margin-left:auto;text-align:right">
+              <div style="font-size:11px;color:rgba(255,255,255,.65);margin-bottom:5px">Droits exclusifs :</div>
+              <div style="font-size:11px;color:#fff;line-height:1.9">✅ Export Excel & PDF<br>✅ Suppression NC<br>✅ Modification NC<br>✅ Gestion utilisateurs</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title" style="margin-top:0">👥 Utilisateurs & Accès</div>
+          <div id="user-list"></div>
+          <div style="margin-top:12px">
+            <button class="btn btn-eco" onclick="openModal('modal-adduser')" style="font-size:12px">➕ Ajouter un utilisateur</button>
+          </div>
+
+          <!-- Matrice droits -->
+          <div class="sec-title">🔐 Matrice des droits</div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fonctionnalité</th>
+                  <th style="text-align:center;background:#FFF5F5;color:#7B0000">👑 Admin (Nassima)</th>
+                  <th style="text-align:center">Contrôleur</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Créer une NC</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅</td></tr>
+                <tr><td>Consulter les NC</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Complet</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Lecture seule</td></tr>
+                <tr><td>Imprimer fiche NC</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅</td></tr>
+                <tr><td>Modifier / Statut NC</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅</td><td style="text-align:center;color:var(--red-t);font-weight:700">❌</td></tr>
+                <tr><td>Supprimer une NC</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Exclusif</td><td style="text-align:center;color:var(--red-t);font-weight:700">❌</td></tr>
+                <tr><td>Export Excel (3 feuilles)</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Exclusif</td><td style="text-align:center;color:var(--red-t);font-weight:700">❌</td></tr>
+                <tr><td>Rapport PDF global</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Exclusif</td><td style="text-align:center;color:var(--red-t);font-weight:700">❌</td></tr>
+                <tr><td>Paramètres & Admin</td><td style="text-align:center;color:var(--grn-t);font-weight:700">✅ Exclusif</td><td style="text-align:center;color:var(--red-t);font-weight:700">❌</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sec-title">🔔 Notifications</div>
+          <div class="notif-row"><div><div style="font-size:13px;font-weight:500">NC Critique détectée</div><div style="font-size:11px;color:var(--muted)">Alerte prioritaire Admin</div></div><label class="toggle"><input type="checkbox" checked><div class="tgl-tr"></div><div class="tgl-th"></div></label></div>
+          <div class="notif-row"><div><div style="font-size:13px;font-weight:500">Nouvelle NC créée</div><div style="font-size:11px;color:var(--muted)">Notification à chaque enregistrement</div></div><label class="toggle"><input type="checkbox" checked><div class="tgl-tr"></div><div class="tgl-th"></div></label></div>
+          <div class="notif-row"><div><div style="font-size:13px;font-weight:500">Rapport hebdomadaire</div><div style="font-size:11px;color:var(--muted)">Résumé automatique chaque lundi</div></div><label class="toggle"><input type="checkbox" checked><div class="tgl-tr"></div><div class="tgl-th"></div></label></div>
+
+          <div class="sec-title">💾 Export & Données</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-grn" onclick="exportExcel()" style="font-size:13px;padding:10px 18px">📊 Export Excel complet</button>
+            <button class="btn btn-pur" onclick="exportPDFGlobal()" style="font-size:13px;padding:10px 18px">📄 Rapport PDF global</button>
+            <button class="btn btn-red" onclick="clearAll()" style="font-size:13px;padding:10px 18px">🗑️ Effacer toutes les NC</button>
+          </div>
+
+          <div class="sec-title">ℹ️ Application</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.8;background:var(--bg2);padding:13px 15px;border-radius:var(--r)">
+            <b>ECO TRANSFO — NC Manager Pro v4.0</b><br>
+            Secteur : Électrotechnique · Transformateurs<br>
+            Support : PC · Tablette · Mobile<br>
+            Données : sauvegardées localement (localStorage)<br>
+            <span style="color:var(--eco-green)">✅ Excel réel · ✅ PDF réel · ✅ Impression fiches · ✅ Indicateur impression</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /shell -->
+</div><!-- /app -->
+
+<!-- MODAL MODIFIER NC -->
+<div class="overlay" id="modal-edit">
+  <div class="modal">
+    <div class="modal-head"><span class="modal-title" id="edit-nc-title">Modifier NC</span><button class="ibtn" onclick="closeModal('modal-edit')">✕</button></div>
+    <div class="fgrid">
+      <div class="fg" style="margin-bottom:10px"><label class="fl">Statut</label>
+        <select id="e-stat"><option>Ouvert</option><option>En cours</option><option>Clos</option><option>Annulé</option></select>
+      </div>
+      <div class="fg" style="margin-bottom:10px"><label class="fl">Quantité NC</label>
+        <input type="number" id="e-qty" min="1">
+      </div>
+    </div>
+    <div class="fg" style="margin-bottom:14px"><label class="fl">Commentaire</label>
+      <textarea id="e-com" style="min-height:60px" placeholder="Mise à jour..."></textarea>
+    </div>
+    <div class="brow" style="margin-top:0;justify-content:space-between">
+      <button class="btn btn-red" onclick="deleteNC()">🗑️ Supprimer</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="closeModal('modal-edit')">Annuler</button>
+        <button class="btn btn-eco" onclick="saveEdit()">💾 Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AJOUTER UTILISATEUR -->
+<div class="overlay" id="modal-adduser">
+  <div class="modal">
+    <div class="modal-head"><span class="modal-title">➕ Nouvel utilisateur</span><button class="ibtn" onclick="closeModal('modal-adduser')">✕</button></div>
+    <div class="fgrid">
+      <div class="fg ffull" style="margin-bottom:10px"><label class="fl">Nom complet <span class="fr">*</span></label><input type="text" id="u-name" placeholder="Prénom Nom"></div>
+      <div class="fg" style="margin-bottom:10px"><label class="fl">Identifiant <span class="fr">*</span></label><input type="text" id="u-login" placeholder="identifiant"></div>
+      <div class="fg" style="margin-bottom:10px"><label class="fl">Mot de passe <span class="fr">*</span></label><input type="password" id="u-pass" placeholder="••••••••"></div>
+      <div class="fg ffull" style="margin-bottom:14px">
+        <label class="fl">Rôle</label>
+        <select id="u-role">
+          <option value="Contrôleur">Contrôleur — Créer NC + Consulter + Imprimer</option>
+          <option value="Consultation">Consultation — Lecture seule + Imprimer</option>
+        </select>
+      </div>
+    </div>
+    <div style="background:var(--amb-bg);border:1px solid var(--amb);border-radius:var(--rsm);padding:9px 12px;font-size:12px;color:var(--amb-t);margin-bottom:14px">
+      ⚠️ Le rôle Admin est exclusivement réservé à Nassima.
+    </div>
+    <div class="brow" style="margin-top:0">
+      <button class="btn" onclick="closeModal('modal-adduser')">Annuler</button>
+      <button class="btn btn-eco" onclick="addUser()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="print-area"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
